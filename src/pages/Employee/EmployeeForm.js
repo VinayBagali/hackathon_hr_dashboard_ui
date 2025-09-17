@@ -600,16 +600,15 @@ const EmployeeForm = () => {
               {/* Bio */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Bio *
+                  Bio
                 </label>
                 <textarea
                   name="bio"
                   value={formData.bio}
                   onChange={handleInputChange}
                   rows={4}
-                  required
                   className="input-field"
-                  placeholder="Enter employee bio or additional notes"
+                  placeholder="Enter employee bio or additional notes (optional)"
                 />
               </div>
 
