@@ -9,9 +9,13 @@ const EmployeeList = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(5);
+  const [notification, setNotification] = useState(null);
+  const [deletingEmployeeId, setDeletingEmployeeId] = useState(null);
 
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [locationFilter, setLocationFilter] = useState('all');
@@ -38,7 +42,7 @@ const EmployeeList = () => {
         department: departmentFilter === 'all' ? 'all' : departmentFilter,
         role: roleFilter === 'all' ? 'all' : roleFilter,
         location: locationFilter === 'all' ? 'all' : locationFilter,
-        search_term: searchTerm || ''
+        search_term: debouncedSearchTerm || ''
       };
 
       const response = await employeeApi.getEmployeesSummary(params);
@@ -50,7 +54,7 @@ const EmployeeList = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, filter, departmentFilter, roleFilter, locationFilter, searchTerm]);
+  }, [currentPage, pageSize, filter, departmentFilter, roleFilter, locationFilter, debouncedSearchTerm]);
 
   // Fetch dropdown data from APIs
   const fetchDropdownData = useCallback(async () => {
@@ -92,14 +96,32 @@ const EmployeeList = () => {
     fetchEmployees();
   }, [fetchEmployees]);
 
-  // Debounced search effect - only reset page when search term changes
+  // Debounced search effect - wait 1 second after user stops typing
   useEffect(() => {
+    // If there's a search term and it's different from debounced term, show searching state
+    if (searchTerm && searchTerm !== debouncedSearchTerm) {
+      setIsSearching(true);
+    }
+
     const timeoutId = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
       setCurrentPage(1); // Reset to page 1 when search term changes
-    }, 500);
+      setIsSearching(false); // Clear searching state when search executes
+    }, 1000); // 1 second delay
 
     return () => clearTimeout(timeoutId);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearchTerm]);
+
+  // Auto-dismiss notification after 5 seconds
+  useEffect(() => {
+    if (notification) {
+      const timer = setTimeout(() => {
+        setNotification(null);
+      }, 5000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [notification]);
 
   const getStatusBadge = (status) => {
     const statusClasses = {
@@ -116,15 +138,43 @@ const EmployeeList = () => {
   };
 
   const handleDeleteEmployee = async (employeeId) => {
-    if (window.confirm('Are you sure you want to delete this employee? This action cannot be undone.')) {
+    const employee = employees.find(emp => emp.employee_id === employeeId);
+    const employeeName = employee?.employee_name || employee?.full_name || 'this employee';
+    
+    if (window.confirm(`Are you sure you want to delete ${employeeName}? This action cannot be undone and will remove all associated data.`)) {
       try {
+        setDeletingEmployeeId(employeeId);
+        setNotification(null);
+        
         await employeeApi.deleteEmployee(employeeId);
+        
+        // Show success notification
+        setNotification({
+          type: 'success',
+          title: 'Employee Deleted!',
+          message: `${employeeName} has been successfully removed from the system.`
+        });
+        
         // Refresh the employee list
         fetchEmployees();
-        alert('Employee deleted successfully!');
+        
       } catch (err) {
-        alert(`Failed to delete employee: ${err.message}`);
         console.error('Error deleting employee:', err);
+        
+        let errorMessage = 'Failed to delete employee. Please try again.';
+        if (err.response && err.response.data && err.response.data.detail) {
+          errorMessage = err.response.data.detail;
+        } else if (err.message) {
+          errorMessage = err.message;
+        }
+        
+        setNotification({
+          type: 'error',
+          title: 'Delete Failed!',
+          message: errorMessage
+        });
+      } finally {
+        setDeletingEmployeeId(null);
       }
     }
   };
@@ -151,7 +201,7 @@ const EmployeeList = () => {
 
   const handleSearchChange = (newSearchTerm) => {
     setSearchTerm(newSearchTerm);
-    setCurrentPage(1);
+    // Page reset is handled by the debounced effect
   };
 
   // Calculate pagination info
@@ -180,6 +230,58 @@ const EmployeeList = () => {
         </Link>
       </div>
 
+      {/* Notification */}
+      {notification && (
+        <div className={`rounded-md p-4 ${
+          notification.type === 'success' 
+            ? 'bg-green-50 border border-green-200 dark:bg-green-900/20 dark:border-green-800' 
+            : 'bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800'
+        }`}>
+          <div className="flex">
+            <div className="flex-shrink-0">
+              {notification.type === 'success' ? (
+                <svg className="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                </svg>
+              )}
+            </div>
+            <div className="ml-3">
+              <h3 className={`text-sm font-medium ${
+                notification.type === 'success' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'
+              }`}>
+                {notification.title}
+              </h3>
+              <div className={`mt-2 text-sm ${
+                notification.type === 'success' ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+              }`}>
+                <p>{notification.message}</p>
+              </div>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <button
+                  onClick={() => setNotification(null)}
+                  className={`inline-flex rounded-md p-1.5 ${
+                    notification.type === 'success' 
+                      ? 'text-green-500 hover:bg-green-100 focus:ring-green-600 dark:hover:bg-green-900/30' 
+                      : 'text-red-500 hover:bg-red-100 focus:ring-red-600 dark:hover:bg-red-900/30'
+                  } focus:outline-none focus:ring-2 focus:ring-offset-2`}
+                >
+                  <span className="sr-only">Dismiss</span>
+                  <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Search and Filters */}
       <div className="card">
         <div className="px-4 py-5 sm:p-6">
@@ -189,13 +291,28 @@ const EmployeeList = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Search Employees
               </label>
-              <input
-                type="text"
-                placeholder="Search by name or email..."
-                value={searchTerm}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="input-field"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search by name or email..."
+                  value={searchTerm}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  className="input-field pr-10"
+                />
+                {isSearching && (
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                    <svg className="animate-spin h-4 w-4 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 818-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  </div>
+                )}
+              </div>
+              {isSearching && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Searching in 1 second...
+                </p>
+              )}
             </div>
 
             {/* Department Filter */}
@@ -421,12 +538,25 @@ const EmployeeList = () => {
                         </Link>
                         <button 
                           onClick={() => handleDeleteEmployee(employee.employee_id)}
-                          className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 bg-red-50 dark:bg-red-900/20 rounded-md hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
+                          disabled={deletingEmployeeId === employee.employee_id}
+                          className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 bg-red-50 dark:bg-red-900/20 rounded-md hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                          Delete
+                          {deletingEmployeeId === employee.employee_id ? (
+                            <>
+                              <svg className="animate-spin w-3 h-3 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                              </svg>
+                              Deleting...
+                            </>
+                          ) : (
+                            <>
+                              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                              Delete
+                            </>
+                          )}
                         </button>
                       </div>
                     </td>
@@ -495,9 +625,20 @@ const EmployeeList = () => {
                     </Link>
                     <button 
                       onClick={() => handleDeleteEmployee(employee.employee_id)}
-                      className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 bg-red-50 dark:bg-red-900/20 rounded-md hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
+                      disabled={deletingEmployeeId === employee.employee_id}
+                      className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 bg-red-50 dark:bg-red-900/20 rounded-md hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Delete
+                      {deletingEmployeeId === employee.employee_id ? (
+                        <>
+                          <svg className="animate-spin w-4 h-4 mr-1 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Deleting...
+                        </>
+                      ) : (
+                        'Delete'
+                      )}
                     </button>
                   </div>
                 </div>

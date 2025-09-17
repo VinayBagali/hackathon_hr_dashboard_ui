@@ -19,6 +19,7 @@ const EmployeeForm = () => {
     location: '',
     reporting_manager_id: '',
     joined_date: '',
+    date_of_birth: '',
     bio: '',
     avatar_url: ''
   });
@@ -27,9 +28,13 @@ const EmployeeForm = () => {
   const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [dropdownsLoading, setDropdownsLoading] = useState(true);
   const [showCustomLocation, setShowCustomLocation] = useState(false);
   const [customLocation, setCustomLocation] = useState('');
+  const [notification, setNotification] = useState(null);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [loading, setLoading] = useState(isEdit);
 
   const employmentTypes = [
     { value: 'full_time', label: 'Full Time' },
@@ -48,17 +53,24 @@ const EmployeeForm = () => {
   const fetchDropdownData = useCallback(async () => {
     try {
       setDropdownsLoading(true);
-      const [departmentsData, rolesData, locationsData] = await Promise.all([
+      const [departmentsData, rolesData, locationsData, employeesData] = await Promise.all([
         employeeApi.getDepartments(),
         employeeApi.getRoles(),
-        employeeApi.getLocations()
+        employeeApi.getLocations(),
+        employeeApi.getEmployeeIdsNames()
       ]);
 
       setDepartments(departmentsData.departments || []);
       setRoles(rolesData.roles || []);
       setLocations(locationsData.locations || []);
+      setEmployees(employeesData.employees || []);
     } catch (err) {
       console.error('Error fetching dropdown data:', err);
+      // Fallback for employees if API fails
+      if (err.message && err.message.includes('employee_ids_names')) {
+        console.warn('Employee IDs/Names API failed, manager selection will be unavailable');
+        setEmployees([]);
+      }
     } finally {
       setDropdownsLoading(false);
     }
@@ -68,6 +80,79 @@ const EmployeeForm = () => {
   useEffect(() => {
     fetchDropdownData();
   }, [fetchDropdownData]);
+
+  // Load employee data for editing
+  useEffect(() => {
+    const loadEmployeeData = async () => {
+      if (isEdit && id && !dropdownsLoading) {
+        try {
+          setLoading(true);
+          console.log('Loading employee data for ID:', id);
+          const response = await employeeApi.getEmployee(id);
+          console.log('API response:', response);
+          
+          // Extract employee data from the response
+          const employeeData = response.employee || response;
+          console.log('Employee data:', employeeData);
+          
+          // Check if employee data is empty
+          if (!employeeData || Object.keys(employeeData).length === 0) {
+            setNotification({
+              type: 'error',
+              title: 'Employee Not Found!',
+              message: 'The requested employee could not be found.'
+            });
+            setLoading(false);
+            return;
+          }
+          
+          // Update form data with loaded employee data
+          setFormData({
+            full_name: employeeData.full_name || employeeData.employee_name || '',
+            email: employeeData.email || '',
+            phone: employeeData.phone || '',
+            department: employeeData.department || '',
+            role: employeeData.role || '',
+            status: employeeData.status || 'active',
+            employee_id: employeeData.employee_id || '',
+            employment_type: employeeData.employment_type || 'full_time',
+            location: employeeData.location || '',
+            reporting_manager_id: employeeData.reporting_manager_id || '',
+            joined_date: employeeData.joined_date ? employeeData.joined_date.split('T')[0] : '',
+            date_of_birth: employeeData.date_of_birth ? employeeData.date_of_birth.split('T')[0] : '',
+            bio: employeeData.bio || '',
+            avatar_url: employeeData.avatar_url || ''
+          });
+          
+          console.log('Form data updated successfully');
+
+        } catch (err) {
+          console.error('Error loading employee data:', err);
+          setNotification({
+            type: 'error',
+            title: 'Error!',
+            message: 'Failed to load employee data. Please try again.'
+          });
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadEmployeeData();
+  }, [isEdit, id, dropdownsLoading]);
+
+  // Auto-dismiss notification after 5 seconds
+  useEffect(() => {
+    if (notification) {
+      const timer = setTimeout(() => {
+        setNotification(null);
+      }, 5000);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [notification]);
+
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -103,18 +188,51 @@ const EmployeeForm = () => {
     });
   };
 
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setNotification(null);
     
     try {
-      const response = await employeeApi.createEmployee(formData);
-      console.log('Employee created:', response);
-      navigate('/employees');
+      let response;
+      if (isEdit) {
+        response = await employeeApi.updateEmployee(id, formData);
+        console.log('Employee updated:', response);
+      } else {
+        response = await employeeApi.createEmployee(formData);
+        console.log('Employee created:', response);
+      }
+      
+      // Show success message
+      setIsSuccess(true);
+      setNotification({
+        type: 'success',
+        title: 'Success!',
+        message: `Employee "${formData.full_name}" has been ${isEdit ? 'updated' : 'created'} successfully.`,
+      });
+      
+      // Navigate after a short delay to show the message
+      setTimeout(() => {
+        navigate('/employees');
+      }, 2000);
+      
     } catch (err) {
-      console.error('Error creating employee:', err);
-      alert(`Failed to create employee: ${err.message}`);
-    } finally {
+      console.error(`Error ${isEdit ? 'updating' : 'creating'} employee:`, err);
+      
+      let errorMessage = `Failed to ${isEdit ? 'update' : 'create'} employee. Please try again.`;
+      if (err.response && err.response.data && err.response.data.detail) {
+        errorMessage = err.response.data.detail;
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+      
+      setNotification({
+        type: 'error',
+        title: 'Error!',
+        message: errorMessage,
+      });
+      
       setIsSubmitting(false);
     }
   };
@@ -122,6 +240,27 @@ const EmployeeForm = () => {
   const handleCancel = () => {
     navigate('/employees');
   };
+
+  // Loading state for edit mode
+  if (loading && isEdit) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Edit Employee</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Loading employee information...
+          </p>
+        </div>
+        <div className="text-center py-12">
+          <svg className="animate-spin mx-auto h-12 w-12 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <p className="mt-4 text-lg text-gray-500 dark:text-gray-400">Loading employee data...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -145,6 +284,60 @@ const EmployeeForm = () => {
           Cancel
         </button>
       </div>
+
+      {/* Notification */}
+      {notification && (
+        <div className={`rounded-md p-4 ${
+          notification.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <div className="flex">
+            <div className="flex-shrink-0">
+              {notification.type === 'success' ? (
+                <svg className="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                </svg>
+              )}
+            </div>
+            <div className="ml-3">
+              <h3 className={`text-sm font-medium ${
+                notification.type === 'success' ? 'text-green-800' : 'text-red-800'
+              }`}>
+                {notification.title}
+              </h3>
+              <div className={`mt-2 text-sm ${
+                notification.type === 'success' ? 'text-green-700' : 'text-red-700'
+              }`}>
+                <p>{notification.message}</p>
+              </div>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <button
+                  onClick={() => setNotification(null)}
+                  className={`inline-flex rounded-md p-1.5 ${
+                    notification.type === 'success' 
+                      ? 'text-green-500 hover:bg-green-100' 
+                      : 'text-red-500 hover:bg-red-100'
+                  } focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                    notification.type === 'success' ? 'focus:ring-green-600' : 'focus:ring-red-600'
+                  }`}
+                >
+                  <span className="sr-only">Dismiss</span>
+                  <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -216,6 +409,21 @@ const EmployeeForm = () => {
                   required
                   className="input-field"
                   placeholder="Enter phone number"
+                />
+              </div>
+
+              {/* Date of Birth */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  name="date_of_birth"
+                  value={formData.date_of_birth}
+                  onChange={handleInputChange}
+                  className="input-field"
+                  max={new Date().toISOString().split('T')[0]} // Prevent future dates
                 />
               </div>
             </div>
@@ -354,19 +562,28 @@ const EmployeeForm = () => {
                 )}
               </div>
 
-              {/* Manager ID */}
+              {/* Reporting Manager */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Manager ID
+                  Reporting Manager
                 </label>
-                <input
-                  type="text"
+                <select
                   name="reporting_manager_id"
                   value={formData.reporting_manager_id}
                   onChange={handleInputChange}
                   className="input-field"
-                  placeholder="Enter manager ID"
-                />
+                  disabled={dropdownsLoading}
+                >
+                  <option value="">Select Reporting Manager</option>
+                  {employees.map(employee => (
+                    <option key={employee.employee_id} value={employee.employee_id}>
+                      {employee.employee_id} - {employee.full_name}
+                    </option>
+                  ))}
+                </select>
+                {dropdownsLoading && (
+                  <p className="text-sm text-gray-500 mt-1">Loading managers...</p>
+                )}
               </div>
 
             </div>
@@ -426,17 +643,26 @@ const EmployeeForm = () => {
           </button>
           <button
             type="submit"
-            className="btn-primary"
+            className={isSuccess ? "bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium" : "btn-primary"}
             disabled={isSubmitting}
           >
             {isSubmitting ? (
-              <>
-                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                {isEdit ? 'Updating...' : 'Creating...'}
-              </>
+              isSuccess ? (
+                <>
+                  <svg className="w-5 h-5 mr-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Employee {isEdit ? 'Updated!' : 'Created!'}
+                </>
+              ) : (
+                <>
+                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 818-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  {isEdit ? 'Updating...' : 'Creating...'}
+                </>
+              )
             ) : (
               <>
                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -151,6 +151,12 @@ export const employeeApi = {
   getEmployeesSummary: async (params = {}) => {
     const api = new ApiService();
     return api.post('/employees/employees_summary', params);
+  },
+
+  // Get employee IDs and names for manager selection
+  getEmployeeIdsNames: async () => {
+    const api = new ApiService();
+    return api.get('/employees/employee_ids_names/');
   }
 };
 
@@ -277,4 +283,20 @@ export const surveyApi = {
   }
 };
 
+// Dashboard API
+const dashboardApi = {
+  // Get summary cards
+  getSummaryCards: async () => {
+    const api = new ApiService();
+    return api.get('/dashboard_overview/summary_cards');
+  },
+
+  // Get key performance indicators
+  getKeyPerformanceIndicators: async () => {
+    const api = new ApiService();
+    return api.get('/dashboard_overview/key_performance_indicators');
+  }
+};
+
+export { dashboardApi };
 export default new ApiService();

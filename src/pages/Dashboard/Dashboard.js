@@ -1,7 +1,60 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { dashboardApi } from '../../services/api';
 
 const Dashboard = () => {
+  // State for API data
+  const [summaryCardsData, setSummaryCardsData] = useState(null);
+  const [kpiData, setKpiData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const hasFetched = useRef(false);
+
+  // Fetch dashboard data
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      if (hasFetched.current) return;
+      hasFetched.current = true;
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Fetch summary cards and KPI data in parallel
+        const [summaryResponse, kpiResponse] = await Promise.all([
+          dashboardApi.getSummaryCards(),
+          dashboardApi.getKeyPerformanceIndicators()
+        ]);
+
+        console.log('Summary Cards Response:', summaryResponse);
+        console.log('KPI Response:', kpiResponse);
+
+        setSummaryCardsData(summaryResponse);
+        setKpiData(kpiResponse);
+
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+        let errorMessage = 'Failed to load dashboard data';
+        
+        if (err.response && err.response.data && err.response.data.detail) {
+          errorMessage = `Error: ${err.response.data.detail}`;
+        } else if (err.message) {
+          errorMessage = `Error: ${err.message}`;
+        }
+        
+        setError(errorMessage);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+
+    return () => {
+      hasFetched.current = false;
+    };
+  }, []);
+
   // Combined data from all overview sections
   
   // Survey Data
@@ -63,117 +116,197 @@ const Dashboard = () => {
     { month: 'Jun', total: 165, new: 5, departed: 2 }
   ];
 
-  // Combined Summary Cards
-  const summaryCards = [
-    {
-      title: 'Total Employees',
-      value: '165',
-      subtitle: '+5 this month',
-      change: '+3%',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-        </svg>
-      ),
-      bgColor: 'bg-blue-50',
-      textColor: 'text-blue-600'
-    },
-    {
-      title: 'Total Surveys',
-      value: '50',
-      subtitle: '8 Active, 24 Completed',
-      change: '+6%',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-      ),
-      bgColor: 'bg-green-50',
-      textColor: 'text-green-600'
-    },
-    {
-      title: 'Total Events',
-      value: '37',
-      subtitle: '8 Upcoming, 24 Completed',
-      change: '+15%',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-        </svg>
-      ),
-      bgColor: 'bg-purple-50',
-      textColor: 'text-purple-600'
-    },
-    {
-      title: 'Active Jobs',
-      value: '12',
-      subtitle: '45 Applications',
-      change: '+2',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2V6" />
-        </svg>
-      ),
-      bgColor: 'bg-orange-50',
-      textColor: 'text-orange-600'
-    }
-  ];
+  // Dynamic Summary Cards (use API data if available, fallback to mock)
+  const getSummaryCards = () => {
+    // Default mock data
+    const defaultCards = [
+      {
+        title: 'Total Employees',
+        value: '165',
+        subtitle: '+5 this month',
+        change: '+3%',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+          </svg>
+        ),
+        bgColor: 'bg-blue-50',
+        textColor: 'text-blue-600'
+      },
+      {
+        title: 'Total Surveys',
+        value: '50',
+        subtitle: '8 Active, 24 Completed',
+        change: '+6%',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        ),
+        bgColor: 'bg-green-50',
+        textColor: 'text-green-600'
+      },
+      {
+        title: 'Total Events',
+        value: '37',
+        subtitle: '8 Upcoming, 24 Completed',
+        change: '+15%',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        ),
+        bgColor: 'bg-purple-50',
+        textColor: 'text-purple-600'
+      },
+      {
+        title: 'Active Jobs',
+        value: '12',
+        subtitle: '45 Applications',
+        change: '+2',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2V6" />
+          </svg>
+        ),
+        bgColor: 'bg-orange-50',
+        textColor: 'text-orange-600'
+      }
+    ];
 
-  // Performance Metrics
-  const performanceMetrics = [
-    {
-      title: 'Survey Response Rate',
-      value: '89%',
-      subtitle: 'Above industry average',
-      change: '+5%',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-        </svg>
-      )
-    },
-    {
-      title: 'Event Attendance',
-      value: '20.3',
-      subtitle: 'Average per event',
-      change: '+1.2',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-      )
-    },
-    {
-      title: 'Hiring Success Rate',
-      value: '18%',
-      subtitle: 'Applications to hires',
-      change: '+3%',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      )
-    },
-    {
-      title: 'Employee Satisfaction',
-      value: '4.2/5',
-      subtitle: 'Based on recent surveys',
-      change: '+0.3',
-      changeType: 'positive',
-      icon: (
-        <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-        </svg>
-      )
+    // If API data is available, use it to update the cards
+    if (summaryCardsData) {
+      return defaultCards.map((card, index) => {
+        switch (index) {
+          case 0: // Total Employees
+            return {
+              ...card,
+              value: summaryCardsData.total_employees?.toString() || card.value
+            };
+          case 1: // Total Surveys
+            return {
+              ...card,
+              value: summaryCardsData.total_surveys?.toString() || card.value
+            };
+          case 2: // Total Events
+            return {
+              ...card,
+              value: (summaryCardsData.total_events || summaryCardsData.total_events === 0) 
+                ? summaryCardsData.total_events.toString() 
+                : card.value
+            };
+          case 3: // Active Jobs
+            return {
+              ...card,
+              value: summaryCardsData.active_jobs?.toString() || card.value
+            };
+          default:
+            return card;
+        }
+      });
     }
-  ];
+
+    return defaultCards;
+  };
+
+  const summaryCards = getSummaryCards();
+
+  // Dynamic Performance Metrics (use API data if available, fallback to mock)
+  const getPerformanceMetrics = () => {
+    // Default mock data
+    const defaultMetrics = [
+      {
+        title: 'Survey Response Rate',
+        value: '89%',
+        subtitle: 'Above industry average',
+        change: '+5%',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+        )
+      },
+      {
+        title: 'Average Event Attendance',
+        value: '20.3',
+        subtitle: 'Average per event',
+        change: '+1.2',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+        )
+      },
+      {
+        title: 'Hiring Success Rate',
+        value: '18%',
+        subtitle: 'Applications to hires',
+        change: '+3%',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        )
+      },
+      {
+        title: 'Employee Engagement',
+        value: '4.2/5',
+        subtitle: 'Based on recent surveys',
+        change: '+0.3',
+        changeType: 'positive',
+        icon: (
+          <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+          </svg>
+        )
+      }
+    ];
+
+    // If API data is available, use it to update the metrics
+    if (kpiData) {
+      return defaultMetrics.map((metric, index) => {
+        switch (index) {
+          case 0: // Survey Response Rate
+            return {
+              ...metric,
+              value: kpiData['Survey Response Rate'] || metric.value,
+              title: 'Survey Response Rate'
+            };
+          case 1: // Average Event Attendance
+            return {
+              ...metric,
+              value: kpiData['Average Event Attendance'] || metric.value,
+              title: 'Average Event Attendance'
+            };
+          case 2: // Hiring Success Rate
+            return {
+              ...metric,
+              value: kpiData['Hiring Success Rate'] || metric.value,
+              title: 'Hiring Success Rate'
+            };
+          case 3: // Employee Engagement
+            return {
+              ...metric,
+              value: kpiData['Employee Engagement'] || metric.value,
+              title: 'Employee Engagement'
+            };
+          default:
+            return metric;
+        }
+      });
+    }
+
+    return defaultMetrics;
+  };
+
+  const performanceMetrics = getPerformanceMetrics();
 
   // Survey Summary Data
   const surveyResponseRates = [
@@ -350,64 +483,171 @@ const Dashboard = () => {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="text-center lg:text-left">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Dashboard Overview</h1>
-        <p className="mt-2 text-lg text-gray-600 dark:text-gray-400">
-          Comprehensive view of your HR operations and performance metrics.
-        </p>
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+        <div className="text-center lg:text-left">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Dashboard Overview</h1>
+          <p className="mt-2 text-lg text-gray-600 dark:text-gray-400">
+            Comprehensive view of your HR operations and performance metrics.
+          </p>
+        </div>
+        <div className="mt-4 lg:mt-0 flex items-center space-x-3">
+          {!loading && (
+            <button
+              onClick={() => {
+                hasFetched.current = false;
+                setSummaryCardsData(null);
+                setKpiData(null);
+                setError(null);
+                setLoading(true);
+                // Trigger re-fetch
+                const fetchDashboardData = async () => {
+                  try {
+                    const [summaryResponse, kpiResponse] = await Promise.all([
+                      dashboardApi.getSummaryCards(),
+                      dashboardApi.getKeyPerformanceIndicators()
+                    ]);
+                    setSummaryCardsData(summaryResponse);
+                    setKpiData(kpiResponse);
+                  } catch (err) {
+                    console.error('Error fetching dashboard data:', err);
+                    setError('Failed to refresh dashboard data');
+                  } finally {
+                    setLoading(false);
+                  }
+                };
+                fetchDashboardData();
+              }}
+              className="flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors duration-200"
+            >
+              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Refresh Data
+            </button>
+          )}
+          <div className="text-sm text-gray-500 dark:text-gray-400">
+            {loading ? 'Loading...' : error ? 'Error' : 'Ready'}
+          </div>
+        </div>
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {summaryCards.map((card, index) => (
-          <div key={index} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-shadow duration-200">
+        {error ? (
+          <div className="col-span-full bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-6">
             <div className="flex items-center">
-              <div className={`flex-shrink-0 p-3 rounded-lg ${card.bgColor}`}>
-                {card.icon}
-              </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{card.title}</p>
-                <p className="text-3xl font-semibold text-gray-900 dark:text-white">{card.value}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{card.subtitle}</p>
-                <div className="flex items-center mt-1">
-                  <span className={`text-xs font-medium ${
-                    card.changeType === 'positive' ? 'text-green-600' : 
-                    card.changeType === 'negative' ? 'text-red-600' : 'text-gray-600'
-                  }`}>
-                    {card.change}
-                  </span>
-                </div>
+              <svg className="w-6 h-6 text-red-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <h3 className="text-sm font-medium text-red-800 dark:text-red-300">Error Loading Dashboard Data</h3>
+                <p className="text-sm text-red-600 dark:text-red-400 mt-1">{error}</p>
               </div>
             </div>
           </div>
-        ))}
+        ) : (
+          summaryCards.map((card, index) => (
+            <div key={index} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-shadow duration-200">
+              <div className="flex items-center">
+                <div className={`flex-shrink-0 p-3 rounded-lg ${card.bgColor}`}>
+                  {card.icon}
+                </div>
+                <div className="ml-4 flex-1">
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{card.title}</p>
+                  <div className="flex items-center">
+                    {loading ? (
+                      <div className="flex items-center space-x-2">
+                        <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span className="text-2xl font-semibold text-gray-400">Loading...</span>
+                      </div>
+                    ) : (
+                      <p className="text-3xl font-semibold text-gray-900 dark:text-white">{card.value}</p>
+                    )}
+                  </div>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{card.subtitle}</p>
+                  {!loading && (
+                    <div className="flex items-center mt-1">
+                      <span className={`text-xs font-medium ${
+                        card.changeType === 'positive' ? 'text-green-600' : 
+                        card.changeType === 'negative' ? 'text-red-600' : 'text-gray-600'
+                      }`}>
+                        {card.change}
+                      </span>
+                      {summaryCardsData && (
+                        <span className="text-xs text-blue-600 dark:text-blue-400 ml-2">
+                          • Live Data
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       {/* Performance Metrics */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-6">Key Performance Indicators</h3>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {performanceMetrics.map((metric, index) => (
-            <div key={index} className="flex items-center space-x-4">
-              <div className="flex-shrink-0">
-                {metric.icon}
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{metric.title}</p>
-                <p className="text-2xl font-semibold text-gray-900 dark:text-white">{metric.value}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{metric.subtitle}</p>
-                <div className="flex items-center mt-1">
-                  <span className={`text-xs font-medium ${
-                    metric.changeType === 'positive' ? 'text-green-600' : 
-                    metric.changeType === 'negative' ? 'text-red-600' : 'text-gray-600'
-                  }`}>
-                    {metric.change}
-                  </span>
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white">Key Performance Indicators</h3>
+          {kpiData && !loading && (
+            <span className="text-xs text-blue-600 dark:text-blue-400 flex items-center">
+              <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+              Live Data
+            </span>
+          )}
+        </div>
+        {error ? (
+          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+            <div className="flex items-center">
+              <svg className="w-5 h-5 text-red-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="text-sm text-red-600 dark:text-red-400">Unable to load KPI data. Using default values.</span>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {performanceMetrics.map((metric, index) => (
+              <div key={index} className="flex items-center space-x-4">
+                <div className="flex-shrink-0">
+                  {metric.icon}
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{metric.title}</p>
+                  {loading ? (
+                    <div className="flex items-center space-x-2">
+                      <svg className="animate-spin h-4 w-4 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span className="text-lg font-semibold text-gray-400">Loading...</span>
+                    </div>
+                  ) : (
+                    <p className="text-2xl font-semibold text-gray-900 dark:text-white">{metric.value}</p>
+                  )}
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{metric.subtitle}</p>
+                  {!loading && (
+                    <div className="flex items-center mt-1">
+                      <span className={`text-xs font-medium ${
+                        metric.changeType === 'positive' ? 'text-green-600' : 
+                        metric.changeType === 'negative' ? 'text-red-600' : 'text-gray-600'
+                      }`}>
+                        {metric.change}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Survey Summary Section */}
