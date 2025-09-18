@@ -4,52 +4,16 @@ import { Link } from 'react-router-dom';
 const EventList = () => {
   const [events] = useState([
     {
-      id: 1,
-      title: 'Team Building Workshop',
-      description: 'Annual team building activities and workshops',
-      date: '2023-12-15',
-      time: '09:00',
-      location: 'Conference Room A',
-      attendees: 45,
-      maxAttendees: 50,
+      id: 5,
+      title: 'Company Offsite: Desert Retreat',
+      description: '3-day offsite with team building, hackathon, townhall, gala dinner, and optional camel ride.',
+      date: '2025-01-10',
+      time: '07:00',
+      location: 'Sohna Road → Desert Camp',
+      attendees: 80,
+      maxAttendees: 120,
       status: 'upcoming',
-      rsvpDeadline: '2023-12-10'
-    },
-    {
-      id: 2,
-      title: 'Holiday Party 2023',
-      description: 'End of year celebration with dinner and entertainment',
-      date: '2023-12-22',
-      time: '18:00',
-      location: 'Grand Ballroom',
-      attendees: 120,
-      maxAttendees: 150,
-      status: 'upcoming',
-      rsvpDeadline: '2023-12-18'
-    },
-    {
-      id: 3,
-      title: 'Monthly All-Hands Meeting',
-      description: 'Company updates and announcements',
-      date: '2023-11-30',
-      time: '14:00',
-      location: 'Main Auditorium',
-      attendees: 200,
-      maxAttendees: 250,
-      status: 'completed',
-      rsvpDeadline: '2023-11-28'
-    },
-    {
-      id: 4,
-      title: 'New Employee Orientation',
-      description: 'Welcome session for new hires',
-      date: '2023-12-05',
-      time: '10:00',
-      location: 'Training Room B',
-      attendees: 8,
-      maxAttendees: 15,
-      status: 'upcoming',
-      rsvpDeadline: '2023-12-01'
+      rsvpDeadline: '2025-01-05'
     }
   ]);
 

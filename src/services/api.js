@@ -264,6 +264,12 @@ export const surveyApi = {
     return api.post('/surveys/survey_participation_trends', params);
   },
 
+  // Get survey status distribution (pie chart)
+  getSurveyStatusDistribution: async () => {
+    const api = new ApiService();
+    return api.get('/surveys/survey_status_distribution/');
+  },
+
   // Activate survey
   activateSurvey: async (surveyId) => {
     const api = new ApiService();

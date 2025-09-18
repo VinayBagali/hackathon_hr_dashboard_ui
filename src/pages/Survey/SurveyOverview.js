@@ -21,12 +21,12 @@ const SurveyOverview = () => {
     { month: 'Jun', participants: 67, responses: 61 }
   ];
 
-  const surveyStatusData = [
-    { name: 'Completed', value: 24, color: '#10B981' },
-    { name: 'Active', value: 8, color: '#3B82F6' },
-    { name: 'Draft', value: 12, color: '#F59E0B' },
-    { name: 'Closed', value: 6, color: '#6B7280' }
-  ];
+  const [surveyStatusData, setSurveyStatusData] = useState([
+    { name: 'Completed', value: 0, color: '#10B981' },
+    { name: 'Active', value: 0, color: '#3B82F6' },
+    { name: 'Draft', value: 0, color: '#F59E0B' },
+    { name: 'Closed', value: 0, color: '#6B7280' }
+  ]);
 
   const recentPerformance = [
     { day: 'Mon', responses: 12 },
@@ -134,9 +134,31 @@ const SurveyOverview = () => {
           sort_order: 'desc'
         });
 
+        // Fetch survey status distribution
+        const statusDistribution = await surveyApi.getSurveyStatusDistribution();
+
         setSummaryData(summaryResponse);
         setRecentSurveysData(recentResponse || []);
         setParticipationTrends(trendsResponse || []);
+        if (Array.isArray(statusDistribution)) {
+          const colors = {
+            active: '#3B82F6',
+            completed: '#10B981',
+            draft: '#F59E0B',
+            closed: '#6B7280'
+          };
+          const counts = statusDistribution.reduce((acc, cur) => {
+            const key = (cur.status || '').toLowerCase();
+            acc[key] = Number(cur.count) || 0;
+            return acc;
+          }, {});
+          const ordered = ['active', 'completed', 'draft', 'closed'].map((key) => ({
+            name: key.charAt(0).toUpperCase() + key.slice(1),
+            value: counts[key] || 0,
+            color: colors[key]
+          }));
+          setSurveyStatusData(ordered);
+        }
 
       } catch (err) {
         console.error('Error fetching overview data:', err);
@@ -280,22 +302,34 @@ const SurveyOverview = () => {
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
-                data={surveyStatusData}
+                data={surveyStatusData.filter((s) => (s.value || 0) > 0)}
                 cx="50%"
                 cy="50%"
                 labelLine={false}
-                label={({ name, value }) => `${name}: ${value}`}
+                label={({ name, value }) => `${name}: ${Number(value).toLocaleString()}`}
                 outerRadius={80}
                 fill="#8884d8"
                 dataKey="value"
               >
-                {surveyStatusData.map((entry, index) => (
+                {surveyStatusData.filter((s) => (s.value || 0) > 0).map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
               <Tooltip />
             </PieChart>
           </ResponsiveContainer>
+          {/* Legend */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-6">
+            {surveyStatusData.map((item, idx) => (
+              <div key={`legend-${idx}`} className="flex items-center space-x-2">
+                <span
+                  className="inline-block w-3 h-3 rounded-sm"
+                  style={{ backgroundColor: item.color }}
+                ></span>
+                <span className="text-sm text-gray-700 dark:text-gray-300">{`${item.name}: ${Number(item.value).toLocaleString()}`}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

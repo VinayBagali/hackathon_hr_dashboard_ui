@@ -21,17 +21,19 @@ const EventDetail = () => {
   useEffect(() => {
     const mockEvent = {
       id: parseInt(id),
-      title: 'Team Building Workshop',
-      description: 'Annual team building activities and workshops designed to improve collaboration and communication within teams.',
-      date: '2023-12-15',
-      time: '09:00',
-      endTime: '17:00',
-      location: 'Conference Room A',
-      eventType: 'workshop',
+      title: id === '5' ? 'Company Offsite: Desert Retreat' : 'Team Building Workshop',
+      description: id === '5'
+        ? 'Three-day offsite including travel, hackathon, team activities, townhall, camel ride, and gala dinner.'
+        : 'Annual team building activities and workshops designed to improve collaboration and communication within teams.',
+      date: id === '5' ? '2025-01-10' : '2023-12-15',
+      time: id === '5' ? '07:00' : '09:00',
+      endTime: id === '5' ? '21:30' : '17:00',
+      location: id === '5' ? 'Sohna Road → Desert Camp' : 'Conference Room A',
+      eventType: id === '5' ? 'offsite' : 'workshop',
       organizer: 'HR Team',
-      maxAttendees: 50,
+      maxAttendees: id === '5' ? 120 : 50,
       status: 'upcoming',
-      rsvpDeadline: '2023-12-10',
+      rsvpDeadline: id === '5' ? '2025-01-05' : '2023-12-10',
       requiresRsvp: true,
       attendees: [
         { id: 1, name: 'John Doe', email: 'john@company.com', rsvpStatus: 'attending', attended: false },
@@ -53,14 +55,51 @@ const EventDetail = () => {
       ],
       analytics: {
         totalInvited: 120,
-        totalRsvp: 45,
-        totalAttended: 42,
-        attendanceRate: 93.3,
+        totalRsvp: id === '5' ? 80 : 45,
+        totalAttended: id === '5' ? 76 : 42,
+        attendanceRate: id === '5' ? 95 : 93.3,
         averageRating: 4.5,
         totalFeedback: 38,
         totalComments: 12,
         engagementScore: 85
-      }
+      },
+      itinerary: id === '5' ? [
+        {
+          day: 'Day 1',
+          slots: [
+            { time: '07:00 – 09:00 AM', activity: 'Tea & Breakfast Halt' },
+            { time: '10:00 – 02:00 PM', activity: 'Checkin & Rest' },
+            { time: '02:00 – 03:00 PM', activity: 'Lunch Time' },
+            { time: '03:00 – 05:00 PM', activity: 'Team Building & Ice Breakers (Cricket, badminton etc activities)' },
+            { time: '05:00 – 05:30 PM', activity: 'Freshen Up + High tea' },
+            { time: '05:30 – 06:30 PM', activity: 'Hackathon Final Presentations' },
+            { time: '06:30 – 08:30 PM', activity: 'Townhall' },
+            { time: '08:30 – 09:30 PM', activity: 'Folk Dance + Drinks' },
+            { time: '09:30 PM onwards', activity: 'Dinner & DJ Party' },
+          ]
+        },
+        {
+          day: 'Day 2',
+          slots: [
+            { time: '7:00 – 10:00 AM', activity: 'Breakfast' },
+            { time: '10:30 – 11:30 AM', activity: 'Sightseeing - Local Markets & Temple' },
+            { time: '11:30 – 1:30 PM', activity: 'Breakout 1.0' },
+            { time: '1:30 – 2:30 PM', activity: 'Lunch' },
+            { time: '2:30 – 3:30 PM', activity: 'Breakout 2.0' },
+            { time: '3:30 – 6:30 PM', activity: 'Fun Area (Games)' },
+            { time: '6:30 – 9:30 PM', activity: 'High Tea (Performances & Awards)' },
+            { time: '9:30 PM onwards', activity: 'Gala Dinner & DJ Party' },
+          ]
+        },
+        {
+          day: 'Day 3',
+          slots: [
+            { time: '6:00 – 7:30 AM', activity: 'Camel Ride (Optional | Chargeable 1800 INR)' },
+            { time: '7:30 – 8:00 AM', activity: 'Breakfast' },
+            { time: '8:00 – 10:00 AM', activity: 'Checkout & Return' },
+          ]
+        }
+      ] : []
     };
     
     setEvent(mockEvent);
@@ -319,6 +358,26 @@ const EventDetail = () => {
                 </div>
               </div>
             </div>
+            {event.itinerary && event.itinerary.length > 0 && (
+              <div className="card">
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Itinerary</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {event.itinerary.map((day, idx) => (
+                    <div key={idx} className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
+                      <h4 className="font-semibold text-gray-900 dark:text-white mb-3">{day.day}</h4>
+                      <div className="space-y-2">
+                        {day.slots.map((slot, sIdx) => (
+                          <div key={sIdx} className="flex justify-between text-sm">
+                            <span className="text-gray-500 dark:text-gray-400">{slot.time}</span>
+                            <span className="text-gray-900 dark:text-white ml-3 text-right">{slot.activity}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
