@@ -1,18 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { surveyApi } from '../../services/api';
 
 const SurveyAnalytics = () => {
   const { id } = useParams();
   
-  // Mock data for analytics
-  const [surveyData] = useState({
+  // State seeded with placeholder values; will be replaced by API data
+  const [surveyData, setSurveyData] = useState({
     id: id,
     title: 'Employee Satisfaction Q4 2023',
     description: 'Quarterly employee satisfaction survey',
-    totalResponses: 45,
-    totalRecipients: 120,
-    responseRate: 37.5,
+    totalResponses: 0,
+    totalRecipients: 0,
+    responseRate: 0,
     startDate: '2023-11-15',
     endDate: '2023-12-15',
     questions: [
@@ -64,6 +65,28 @@ const SurveyAnalytics = () => {
   ];
 
   const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
+
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        const data = await surveyApi.getSurveyAnalytics(id);
+        // Backend returns: title, description, status, start_date, end_date, response_rate, total_recipients, total_responses
+        setSurveyData(prev => ({
+          ...prev,
+          title: data?.title || prev.title,
+          description: data?.description || prev.description,
+          totalResponses: data?.total_responses ?? prev.totalResponses,
+          totalRecipients: data?.total_recipients ?? prev.totalRecipients,
+          responseRate: data?.response_rate ?? prev.responseRate,
+          startDate: data?.start_date || prev.startDate,
+          endDate: data?.end_date || prev.endDate,
+        }));
+      } catch (e) {
+        console.error('Failed to load survey analytics', e);
+      }
+    };
+    if (id) fetchAnalytics();
+  }, [id]);
 
   const renderQuestionAnalytics = (question) => {
     if (question.type === 'rating' || question.type === 'multiple_choice') {

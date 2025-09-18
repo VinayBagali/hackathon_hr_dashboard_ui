@@ -201,7 +201,7 @@ export const surveyApi = {
   // Get survey analytics
   getSurveyAnalytics: async (surveyId) => {
     const api = new ApiService();
-    return api.get(`/surveys/${surveyId}/analytics`);
+    return api.post(`/surveys/${surveyId}/analytics`);
   },
 
   // Get survey responses
